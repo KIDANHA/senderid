@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseSMS — Bulk SMS & Sender ID Platform</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">P</div>
+        <div>
+          <div class="brand-name">PulseSMS</div>
+          <div class="brand-sub">Sender ID & Bulk Gateway</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="overview">Overview</button>
+        <button class="nav-item" data-view="send">Send & Campaigns</button>
+        <button class="nav-item" data-view="senders">Sender IDs</button>
+        <button class="nav-item" data-view="contacts">Contacts & Groups</button>
+        <button class="nav-item" data-view="logs">Delivery Logs & DLR</button>
+        <button class="nav-item" data-view="gateways">Gateways & API</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="/docs" target="_blank" class="docs-link">OpenAPI / Swagger Docs ↗</a>
+        <div class="env-pill" id="default-provider-pill">Gateway: loading...</div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">Overview</h1>
+          <p id="page-subtitle" class="muted">Monitor Sender IDs, bulk campaigns, and SMS delivery status.</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-secondary" id="refresh-all-btn">Refresh</button>
+          <button class="btn btn-primary" data-jump="send">+ New Bulk Campaign</button>
+        </div>
+      </header>
+
+      <div id="toast-container" class="toast-container"></div>
+
+      <!-- VIEW: OVERVIEW -->
+      <section id="view-overview" class="view active">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Total Messages</div>
+            <div class="kpi-value" id="kpi-total-messages">0</div>
+            <div class="kpi-meta"><span id="kpi-segments">0</span> SMS segments</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Delivery Rate</div>
+            <div class="kpi-value" id="kpi-delivery-rate">0%</div>
+            <div class="kpi-meta"><span id="kpi-delivered">0</span> delivered · <span id="kpi-failed">0</span> failed</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Approved Sender IDs</div>
+            <div class="kpi-value" id="kpi-sender-ids">0</div>
+            <div class="kpi-meta"><span id="kpi-total-senders">0</span> registered</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Active Contacts</div>
+            <div class="kpi-value" id="kpi-contacts">0</div>
+            <div class="kpi-meta"><span id="kpi-campaigns">0</span> campaigns launched</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <h2>Quick Send SMS</h2>
+              <span class="badge badge-info">Instant Dispatch</span>
+            </div>
+            <form id="quick-send-form" class="form-stack">
+              <div class="form-row">
+                <div class="field">
+                  <label>Sender ID</label>
+                  <select name="sender_id" id="quick-sender-select" required></select>
+                </div>
+                <div class="field">
+                  <label>Gateway (optional override)</label>
+                  <select name="provider_key" id="quick-provider-select">
+                    <option value="">Use Sender ID's gateway</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label>Recipients (comma or newline separated, e.g. +255712000101, 0755000303)</label>
+                <textarea name="recipients" rows="2" placeholder="+255712000101, +254712000202" required></textarea>
+              </div>
+              <div class="field">
+                <label>Message <span class="muted">(supports {{name}} for known contacts)</span></label>
+                <textarea name="message" id="quick-message-input" rows="3" placeholder="Hello {{name}}, your verification code is 482910." required></textarea>
+                <div class="sms-meter" id="quick-sms-meter">GSM-7 · 0 chars · 0 segments</div>
+              </div>
+              <button type="submit" class="btn btn-primary">Send SMS Now</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Recent Campaigns</h2>
+              <button class="btn btn-sm btn-secondary" data-jump="send">View All</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Campaign</th>
+                    <th>Sender</th>
+                    <th>Progress</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="overview-campaigns-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: SEND & CAMPAIGNS -->
+      <section id="view-send" class="view">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <h2>Launch Bulk SMS Campaign</h2>
+              <span class="badge badge-info">Personalized Merge Tags</span>
+            </div>
+            <form id="campaign-form" class="form-stack">
+              <div class="field">
+                <label>Campaign Name</label>
+                <input type="text" name="name" placeholder="March Promo Blast" required />
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label>Approved Sender ID</label>
+                  <select name="sender_id" id="campaign-sender-select" required></select>
+                </div>
+                <div class="field">
+                  <label>Gateway Provider</label>
+                  <select name="provider_key" id="campaign-provider-select">
+                    <option value="">Use Sender ID's gateway</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label>Target Contact Group</label>
+                <select name="group_name" id="campaign-group-select">
+                  <option value="">None (use custom list below)</option>
+                  <option value="ALL">ALL Contacts</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Additional Recipients (optional, comma/newline separated)</label>
+                <textarea name="recipients" rows="2" placeholder="+255712345678, +255755111222"></textarea>
+              </div>
+              <div class="field">
+                <label>Message Template <span class="muted">({{name}}, {{phone}}, {{group}})</span></label>
+                <textarea name="message_template" id="campaign-message-input" rows="4" placeholder="Hi {{name}}, enjoy 20% off today using code PULSE20!" required></textarea>
+                <div class="sms-meter" id="campaign-sms-meter">GSM-7 · 0 chars · 0 segments</div>
+              </div>
+              <div class="preview-box" id="campaign-preview-box">
+                <div class="preview-label">Sample Render Preview:</div>
+                <div id="campaign-preview-text" class="muted">Type a message to preview...</div>
+              </div>
+              <button type="submit" class="btn btn-primary">Launch Bulk Campaign</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Campaign History</h2>
+              <span class="muted" id="campaign-count-label">0 campaigns</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Sender ID</th>
+                    <th>Target</th>
+                    <th>Sent / Deliv / Fail</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="campaigns-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: SENDER IDS -->
+      <section id="view-senders" class="view">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <h2>Register Sender ID</h2>
+              <span class="badge badge-info">GSM / Telco Rules</span>
+            </div>
+            <form id="sender-form" class="form-stack">
+              <div class="form-row">
+                <div class="field">
+                  <label>Sender ID</label>
+                  <input type="text" name="sender_id" id="sender-id-input" maxlength="15" placeholder="MYBRAND or 15022" required />
+                  <small class="muted">Alphanumeric: 3–11 chars (at least 1 letter). Numeric/Shortcode: 3–15 digits.</small>
+                </div>
+                <div class="field">
+                  <label>Type</label>
+                  <select name="type">
+                    <option value="">Auto-detect</option>
+                    <option value="alphanumeric">Alphanumeric (Brand Name)</option>
+                    <option value="shortcode">Shortcode (e.g. 15022)</option>
+                    <option value="numeric">Numeric / Long Number</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label>Bind to Gateway Provider</label>
+                <select name="provider_key" id="sender-provider-select"></select>
+              </div>
+              <div class="field">
+                <label>Use Case / Purpose</label>
+                <input type="text" name="purpose" placeholder="OTP codes, payment receipts, promotional alerts" />
+              </div>
+              <div class="field">
+                <label>Sample Message (for carrier compliance)</label>
+                <textarea name="sample_message" rows="2" placeholder="Your MYBRAND verification code is 123456."></textarea>
+              </div>
+              <label class="checkbox-row">
+                <input type="checkbox" name="auto_approve" checked />
+                <span>Auto-approve immediately (for sandbox / pre-approved IDs)</span>
+              </label>
+              <button type="submit" class="btn btn-primary">Register Sender ID</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Registered Sender IDs</h2>
+              <span class="muted">Approve before sending live</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Sender ID</th>
+                    <th>Type</th>
+                    <th>Gateway</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="senders-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: CONTACTS -->
+      <section id="view-contacts" class="view">
+        <div class="two-col">
+          <div class="stack-col">
+            <div class="card">
+              <div class="card-header">
+                <h2>Add Contact</h2>
+              </div>
+              <form id="contact-form" class="form-stack">
+                <div class="form-row">
+                  <div class="field">
+                    <label>Full Name</label>
+                    <input type="text" name="name" placeholder="Amina Hassan" />
+                  </div>
+                  <div class="field">
+                    <label>Phone Number</label>
+                    <input type="text" name="phone" placeholder="+255712345678 or 0712345678" required />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="field">
+                    <label>Group</label>
+                    <input type="text" name="group_name" value="General" />
+                  </div>
+                  <div class="field">
+                    <label>Tags</label>
+                    <input type="text" name="tags" placeholder="vip,retail" />
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary">Save Contact</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2>Bulk CSV / List Import</h2>
+              </div>
+              <form id="import-text-form" class="form-stack">
+                <div class="form-row">
+                  <div class="field">
+                    <label>Default Group</label>
+                    <input type="text" name="default_group" value="Imported" />
+                  </div>
+                  <div class="field">
+                    <label>Default Country Code (for 07... numbers)</label>
+                    <input type="text" name="default_country_code" value="+255" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label>Paste CSV or Phone List <span class="muted">(name,phone,group,tags or one phone per line)</span></label>
+                  <textarea name="csv_text" rows="4" placeholder="Juma Ali,+255712111222,VIP Customers,vip&#10;0755999888"></textarea>
+                </div>
+                <button type="submit" class="btn btn-secondary">Import Pasted List</button>
+              </form>
+              <hr class="divider" />
+              <form id="import-file-form" class="form-row-inline">
+                <input type="file" name="file" accept=".csv,.txt" required />
+                <button type="submit" class="btn btn-primary btn-sm">Upload CSV File</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Contact Directory</h2>
+              <div class="filter-bar">
+                <select id="contacts-group-filter">
+                  <option value="ALL">All Groups</option>
+                </select>
+                <input type="text" id="contacts-search" placeholder="Search name or phone..." />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Phone</th>
+                    <th>Group</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="contacts-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: DELIVERY LOGS & DLR -->
+      <section id="view-logs" class="view">
+        <div class="card">
+          <div class="card-header">
+            <h2>Message Delivery Logs</h2>
+            <div class="filter-bar">
+              <select id="messages-status-filter">
+                <option value="ALL">All Statuses</option>
+                <option value="sent">Sent</option>
+                <option value="delivered">Delivered</option>
+                <option value="failed">Failed</option>
+                <option value="queued">Queued</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Sender</th>
+                  <th>Recipient</th>
+                  <th>Message</th>
+                  <th>Seg / Enc</th>
+                  <th>Gateway Ref</th>
+                  <th>Status</th>
+                  <th>DLR Test</th>
+                </tr>
+              </thead>
+              <tbody id="messages-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 20px;">
+          <div class="card-header">
+            <h2>Incoming DLR Webhook Logs</h2>
+            <span class="muted">POST /api/webhooks/dlr/{provider_key}</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Provider</th>
+                  <th>Matched</th>
+                  <th>Payload</th>
+                </tr>
+              </thead>
+              <tbody id="webhooks-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: GATEWAYS & API -->
+      <section id="view-gateways" class="view">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <h2>Configure SMS Gateway Adapter</h2>
+              <button type="button" class="btn btn-sm btn-secondary" id="test-gateway-btn">Test Connection</button>
+            </div>
+            <form id="gateway-form" class="form-stack">
+              <div class="form-row">
+                <div class="field">
+                  <label>Select Gateway</label>
+                  <select id="gateway-select" name="key"></select>
+                </div>
+                <div class="field">
+                  <label>Load Provider Preset (Generic HTTP)</label>
+                  <select id="gateway-preset-select">
+                    <option value="">-- Choose a preset --</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label>Display Name</label>
+                  <input type="text" name="name" id="gw-name" required />
+                </div>
+                <div class="field">
+                  <label>Adapter Kind</label>
+                  <select name="kind" id="gw-kind">
+                    <option value="sandbox">Sandbox Simulator</option>
+                    <option value="generic_http">Generic HTTP API</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label>Adapter Configuration (JSON)</label>
+                <textarea name="config_json" id="gw-config" rows="12" class="code-input"></textarea>
+              </div>
+              <div class="form-row">
+                <label class="checkbox-row">
+                  <input type="checkbox" name="is_active" id="gw-active" checked />
+                  <span>Active</span>
+                </label>
+                <label class="checkbox-row">
+                  <input type="checkbox" name="is_default" id="gw-default" />
+                  <span>Set as Default Gateway</span>
+                </label>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Gateway Configuration</button>
+            </form>
+          </div>
+
+          <div class="stack-col">
+            <div class="card">
+              <div class="card-header">
+                <h2>External Integration API Keys</h2>
+              </div>
+              <form id="apikey-form" class="form-row-inline" style="margin-bottom: 12px;">
+                <input type="text" name="name" placeholder="e.g. E-Commerce Checkout App" required />
+                <button type="submit" class="btn btn-primary btn-sm">Generate API Key</button>
+              </form>
+              <div id="new-apikey-banner" class="alert-success hidden">
+                <strong>Copy your new API key now (shown once):</strong>
+                <code id="new-apikey-value"></code>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>App Name</th>
+                      <th>Prefix</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="apikeys-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2>Integration Code Snippets</h2>
+                <span class="badge badge-info">POST /api/v1/send</span>
+              </div>
+              <div class="snippet-tabs">
+                <button class="btn btn-sm btn-secondary active" data-snippet="curl">cURL</button>
+                <button class="btn btn-sm btn-secondary" data-snippet="python">Python</button>
+                <button class="btn btn-sm btn-secondary" data-snippet="js">JavaScript</button>
+              </div>
+              <pre id="integration-snippet" class="code-block"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
